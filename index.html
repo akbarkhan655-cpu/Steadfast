@@ -111,4 +111,6 @@ else if(x=a('rm')){const r=get('cards',[]);r.splice(x.dataset.rm,1);put('cards',
 document.addEventListener('change',e=>{const i=e.target.dataset.done;if(i===undefined)return;const s=get('habits',HAB)[i];let d=get('done_'+today(),[]).filter(y=>y!==s);if(e.target.checked)d.push(s);put('done_'+today(),d);V['My Day']()});
 addExtra();head();go('Map');
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-</script></body></html>
+</script>
+<script src="export-resources.js"></script>
+</body></html>
