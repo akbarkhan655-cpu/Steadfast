@@ -110,6 +110,34 @@ else if(x=a('src')){put('extra',get('extra',[]).filter(y=>y[8]!==x.dataset.src))
 else if(x=a('rm')){const r=get('cards',[]);r.splice(x.dataset.rm,1);put('cards',r);V.Recall()}});
 document.addEventListener('change',e=>{const i=e.target.dataset.done;if(i===undefined)return;const s=get('habits',HAB)[i];let d=get('done_'+today(),[]).filter(y=>y!==s);if(e.target.checked)d.push(s);put('done_'+today(),d);V['My Day']()});
 addExtra();head();go('Map');
+
+fetch('resources.json', {cache:'no-store'})
+.then(r => {
+  if (!r.ok) throw Error('Could not load resources.json');
+  return r.json();
+})
+.then(rows => {
+  if (!Array.isArray(rows)) throw Error('Invalid resources file');
+
+  const seen = new Set(D.map(x => JSON.stringify(x.slice(0,8))));
+
+  for (const row of rows) {
+    if (!Array.isArray(row) || row.length < 8) continue;
+    const key = JSON.stringify(row.slice(0,8));
+    if (seen.has(key)) continue;
+
+    D.push(row.map((v,i) =>
+      i === 0 ? (C[v] ? v : 'General') : String(v ?? '')
+    ));
+    seen.add(key);
+  }
+
+  const active = $('nav').querySelector('button.on')?.dataset.v;
+  if (active === 'Map') V.Map();
+  else if (active === 'Search') V.Search();
+})
+.catch(err => console.error('Resource loading failed:', err));
+
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 <script src="export-resources.js"></script>
