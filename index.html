@@ -1,0 +1,114 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070d1c"><title>Steadfast</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#070d1c;color:#e8edf8;font:16px/1.5 system-ui,sans-serif;padding:14px 14px 96px}
+h1{font-size:20px;margin:0}h2{font-size:18px}.dim{color:#93a0bd;font-size:14px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0d1630;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;min-width:0;background:none;border:0;color:#93a0bd;padding:12px 2px;font-size:14px}nav button.on{color:#ffd36b;font-weight:700}
+input,textarea{width:100%;background:#111b38;color:#e8edf8;border:1px solid #2a3760;border-radius:10px;padding:11px;font:inherit;margin:6px 0}
+.card{background:#111b38;border-radius:14px;padding:13px;margin:10px 0;border-left:4px solid var(--c,#2a3760)}
+.card summary{font-weight:600;cursor:pointer}
+.btn{background:#1d2a52;color:#e8edf8;border:0;border-radius:10px;padding:10px 14px;margin:6px 6px 0 0;font:inherit}
+.tag{display:inline-block;font-size:12px;border:1px solid #3b4a7a;border-radius:20px;padding:0 8px;margin-top:4px}
+svg{width:100%;height:auto;display:block}svg text{fill:#e8edf8;font-size:14px;text-anchor:middle}g[data-t]{cursor:pointer}
+.row{display:flex;gap:10px;align-items:flex-start}.row input[type=checkbox]{width:24px;height:24px;margin:2px 0;flex:none}
+</style></head><body>
+<header><h1>✦ Steadfast</h1><div class="dim" id="count"></div></header><main id="m"></main><nav id="nav"></nav>
+<script>
+const C={Study:'#ffd36b',Sleep:'#8fb4ff',Focus:'#5fe0e6',Habits:'#6fe39b',Willpower:'#ff8a8a',AI:'#c49bff',Body:'#ffa45c',Hair:'#d9a47a',Nutrition:'#b5e35a',Strategy:'#ff7fc4',Geography:'#4fd1a5',General:'#c3cbe0'};
+const S='Optimal Protocols for Studying & Learning';
+// topic, action, why, first step, frequency, warning, evidence, source
+const D=[
+['Sleep','Protect 7–9 hours of sleep, especially after a heavy study day','Sleep helps lock in what you learned','Set a fixed bedtime tonight','Nightly','Avoid all-nighters and late caffeine','Strong',S+' ~13:00'],
+['Study','Test yourself soon after reading, then 2–3 more times','Recalling beats rereading','Close the book and answer 3 short questions','Every chapter','Low early scores are normal. The "50% less forgetting" figure in your notes is unverified','Strong',S+' ~24:00'],
+['Study','Do 2–3 study blocks a day, alone, phone in another room','Fewer distractions and breaks between blocks','Block one 90-minute session tomorrow','Daily','3–4 hours a day is a guide from the episode, not a proven limit','Moderate',S+' ~17:30'],
+['Study','Study at the same times each day','A routine makes starting easier','Pick two time slots and keep them for 3 days','Daily','The first days may feel forced','Moderate',S+' ~21:00'],
+['Study','Teach a topic to someone, or aloud to yourself','Teaching exposes gaps','Explain one topic in 2 minutes','After each module','Check your facts against the book','Moderate',S+' ~18:30'],
+['Focus','Meditate on your breath for 5–10 minutes','Practises bringing attention back','Set a 5-minute timer','Daily','Skip late at night if it keeps you awake','Moderate',S+' ~10:00'],
+['Focus','Fix your eyes on one spot, then start reading','Practises holding attention','30 seconds on one point','Before study','Blink normally; stop if eyes strain','Early','Focus Toolkit'],
+['Sleep','Do 10–20 minutes of guided deep rest (NSDR / Yoga Nidra)','Helps you recover between blocks','Save one audio file for offline use','Daily or after study','Does not replace sleep','Early',S+' ~16:00'],
+['Study','Pause 10 seconds now and then while studying','The brain may replay what you just learned','Look up from the page, no phone','During study','Do not check messages','Early',S+' ~30:00'],
+['Focus','Tell yourself "this matters" and limit what you can see','Deliberate effort helps you engage','Say it, then read for 15 minutes','Each session','Opinion, not a tested method','Opinion',S+' ~07:00'],
+['Focus','Keep the phone away right after studying','Gives you a moment to recall','Walk 3 minutes and recap aloud','After each block','','Opinion',S+' ~29:00'],
+['Study','Brief cold shower after an important session (optional)','A short alert response might aid memory','Skip unless you already tolerate cold water','Occasionally','Avoid with heart or blood pressure problems. Never plunge alone','Early',S+' ~31:45'],
+['Study','Add a short unrelated break-topic in long sessions','May reduce saturation','Read one light fact between hard topics','Long sessions','Keep it to a minute','Early',S+' ~33:30'],
+['Focus','Drink water; take your usual tea or coffee before study','Caffeine raises alertness','One glass of water, then your usual cup','Morning','No late caffeine. Do not raise your dose','Strong',S+' ~10:00'],
+['Habits','Do your hardest task early in the day','It may take less effort to start','Schedule tomorrow\'s hardest chapter','Daily','Fit it to your own duty hours','Early','The Science of Making & Breaking Habits'],
+['Habits','Track only 4–5 habits','A short list is easier to keep','Pick yours on the My Day tab','Daily','Missing a day is not failure','Opinion','The Science of Making & Breaking Habits'],
+['Willpower','When you want to quit, do 3 more minutes','Small practice in staying with effort','Stay seated and finish one page','When friction hits','Claims that a brain region grows from this are not settled','Early','How to Increase Your Willpower & Tenacity'],
+['AI','Ask AI to quiz you and critique your explanations','Keeps you doing the thinking','Explain one topic and ask what you missed','Weekly or more','Verify answers against your books','Opinion','Fei-Fei Li episode and '+S]
+];
+const BASE=D.length;
+const addExtra=()=>{D.length=BASE;D.push(...get('extra',[]).map(x=>x.map((v,i)=>i===0?(C[v]?v:'General'):esc(v))))};
+const PROMPT=`Use only this video. List up to 15 practical actions, or for a history, strategy or geography lecture, key exam points. Return a JSON array. Each item has string fields: topic (one of ${Object.keys(C).join(', ')}), action, why, step (small first step), often, caution, evidence (Strong, Early or Opinion), time (timestamp, or empty if unsure), title (video title). Be modest about evidence. Do not invent anything.`;
+async function extract(url,key,model){
+const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{file_data:{file_uri:url}},{text:PROMPT}]}],generationConfig:{responseMimeType:'application/json',mediaResolution:'MEDIA_RESOLUTION_LOW'}})});
+const j=await res.json();if(!res.ok)throw Error(res.status+': '+(j.error?.message||'request failed'));
+const a=JSON.parse(j.candidates[0].content.parts.filter(p=>!p.thought).map(p=>p.text||'').join(''));
+return a.filter(x=>x&&x.action).map(x=>[x.topic,x.action,x.why,x.step,x.often,x.caution,x.evidence,((x.title||'Video')+' '+(x.time||'')).trim(),url].map(v=>String(v??'')))}
+let busy=false,log=[];
+const NB=`From the selected source only, list every practical action or key exam point. Write one per line, no table, no introduction, exactly like this:
+Topic | Action | Why | First step | How often | Caution | Evidence
+Topic must be one of: ${Object.keys(C).join(', ')}. Evidence must be Strong, Early or Opinion. Do not use the | symbol inside a field.`;
+function paste(){const name=$('pname').value.trim()||'Pasted notes '+today(),have=new Set(get('extra',[]).map(x=>x[1]));
+const items=$('ptext').value.split('\n').map(l=>l.replace(/\[[\d,\s\-]+\]/g,'').replace(/\*\*/g,'').replace(/^[\s|*•\-]+|[\s|]+$/g,'').replace(/^\d+[.)]\s*/,'').split('|').map(v=>v.trim()))
+.filter(f=>f.length>1&&f[1]&&!/^action$/i.test(f[1])&&!/^:?-+:?$/.test(f[1]))
+.map(f=>{const t=Object.keys(C).find(k=>k.toLowerCase()===f[0].toLowerCase())||'General';return[t,f[1],f[2]||'',f[3]||'',f[4]||'',f[5]||'',f[6]||'Not rated',name,'paste:'+name]}).filter(x=>!have.has(x[1])&&have.add(x[1]));
+if(items.length){put('extra',[...get('extra',[]),...items]);addExtra();V.Add()}
+$('pmsg').textContent=items.length?'✓ '+items.length+' points added':'Nothing new found. Use the copied prompt so each line has | separators.'}
+async function run(){if(busy)return;const key=$('key').value.trim(),model=$('model').value.trim(),links=$('links').value.match(/https?:\/\/\S+/g)||[];
+if(!key||!links.length){log=['Paste your key and at least one link.'];return show()}
+put('key',key);put('model',model);busy=true;log=[];
+for(const [i,u] of links.entries()){
+if(get('extra',[]).some(x=>x[8]===u)){log.push('Already added: '+u);show();continue}
+log.push(`Reading ${i+1} of ${links.length}. Keep the app open…`);show();
+try{const items=await extract(u,key,model);put('extra',[...get('extra',[]),...items]);addExtra();log[log.length-1]=`✓ ${items.length} points added: ${u}`}
+catch(e){log[log.length-1]=`✕ ${u} — ${e.message}`}show()}
+busy=false}
+function show(){if($('log'))$('log').innerHTML=log.map(l=>`<p>${esc(l)}</p>`).join('')}
+const PLAN=[
+['Month 1','Parker: Cambridge History of Warfare, ch 12–17 and epilogue'],
+['Month 2','Makers of Modern Strategy, ch 5, 6, 7, 10'],
+['Month 3','Sling and the Stone, ch 1–5 and 14; world and military geography'],
+['Month 4','Pakistan borders, India conflicts, international organisations, cyber security'],
+['Month 5','Full revision, self-tests and timed mock papers'],
+['Every week','Current affairs, everyday science and general knowledge']];
+const HAB=['Two phone-free study blocks','Self-test what I read','Current affairs, 20 minutes','5-minute focus practice','Fixed bedtime'];
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem('sf_'+k))??d}catch(e){return d}};
+const put=(k,v)=>{try{localStorage.setItem('sf_'+k,JSON.stringify(v))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const today=()=>new Date().toLocaleDateString('en-CA');
+const $=id=>document.getElementById(id);
+const card=(d,i)=>`<details class="card" style="--c:${C[d[0]]}"><summary>${d[1]}</summary><p><b>Why:</b> ${d[2]}<br><b>First step:</b> ${d[3]}<br><b>How often:</b> ${d[4]}${d[5]?'<br><b>Caution:</b> '+d[5]:''}</p><span class="tag">Evidence: ${d[6]}</span><div class="dim">${d[7]}</div><button class="btn" data-add="${i}">+ Add to My Day</button></details>`;
+function list(f){return D.map((d,i)=>f(d)?card(d,i):'').join('')||'<p class="dim">Nothing found.</p>'}
+function map(){const t=Object.keys(C).filter(n=>D.some(d=>d[0]===n)),N=t.length,pos=t.map((_,i)=>{const a=i/N*2*Math.PI-Math.PI/2;return[180+128*Math.cos(a),190+155*Math.sin(a)].map(Math.round)});
+let s='<svg viewBox="0 0 360 410">';pos.forEach((p,i)=>{s+=`<path d="M180 190L${p[0]} ${p[1]}M${p}L${pos[(i+1)%N]}" stroke="#33436f" fill="none"/>`});
+s+='<circle cx="180" cy="190" r="34" fill="#ffd36b" opacity=".18"/><text x="180" y="195">My exam</text>';
+t.forEach((n,i)=>{const[x,y]=pos[i],c=C[n],r=N>8?28:40;s+=`<g data-t="${n}" role="button"><circle cx="${x}" cy="${y}" r="${r}" fill="${c}" opacity=".12"/><circle cx="${x}" cy="${y}" r="12" fill="${c}" style="filter:drop-shadow(0 0 10px ${c})"/><text x="${x}" y="${y+30}">${n}</text></g>`});return s+'</svg>'}
+const V={
+Map(){$('m').innerHTML=map()+'<p class="dim">Tap a light to see its actions.</p><div id="out"></div>'},
+Search(){$('m').innerHTML='<input id="q" placeholder="Search: sleep, phone, memory…"><div id="out"></div>';$('out').innerHTML=list(()=>1);$('q').oninput=e=>{const q=e.target.value.toLowerCase();$('out').innerHTML=list(d=>d.join(' ').toLowerCase().includes(q))}},
+'My Day'(){const h=get('habits',HAB),done=get('done_'+today(),[]);
+$('m').innerHTML=`<h2>Today: ${done.filter(x=>h.includes(x)).length} of ${h.length}</h2>`+h.map((x,i)=>`<div class="card row"><input type="checkbox" data-done="${i}" ${done.includes(x)?'checked':''}><span style="flex:1">${esc(x)}</span><button class="btn" data-del="${i}" aria-label="Remove">✕</button></div>`).join('')+'<input id="nh" placeholder="Add your own step"><button class="btn" id="ah">Add</button>';
+$('ah').onclick=()=>{const v=$('nh').value.trim();if(v&&!h.includes(v)){put('habits',[...h,v]);V['My Day']()}}},
+Recall(){const r=get('cards',[]);
+$('m').innerHTML='<h2>Self-test</h2><p class="dim">Add a question after reading. Answer it aloud before opening it.</p><input id="rq" placeholder="Question"><textarea id="ra" placeholder="Answer from the book"></textarea><button class="btn" id="rs">Save</button>'+r.map((c,i)=>`<details class="card"><summary>${esc(c[0])}</summary><p>${esc(c[1])}</p><button class="btn" data-rm="${i}">Delete</button></details>`).reverse().join('');
+$('rs').onclick=()=>{const q=$('rq').value.trim();if(q){put('cards',[...r,[q,$('ra').value.trim()]]);V.Recall()}}},
+Add(){const src=[...new Set(get('extra',[]).map(x=>x[8]))];
+$('m').innerHTML=`<h2>Paste from notebook</h2><button class="btn" id="cp">1. Copy prompt</button><p class="dim">2. Run it in your notebook on one source. 3. Copy the answer and paste below.</p><input id="pname" placeholder="Source name, e.g. Focus Toolkit"><textarea id="ptext" rows="5" placeholder="Paste the answer here"></textarea><button class="btn" id="pa">Add to app</button><div id="pmsg"></div><h2>Or add from YouTube link</h2><p class="dim">Needs internet. Saved points work offline. Never share your key.</p><input id="key" type="password" placeholder="Gemini API key" value="${esc(get('key',''))}"><input id="model" aria-label="Model" value="${esc(get('model','gemini-3.8-flash'))}"><textarea id="links" rows="5" placeholder="Paste YouTube links, one per line"></textarea><button class="btn" id="go">Add to app</button><div id="log"></div>`+src.map(u=>`<div class="card row"><span style="flex:1">${esc((get('extra',[]).find(x=>x[8]===u)||[])[7]||u)}</span><button class="btn" data-src="${esc(u)}" aria-label="Remove">✕</button></div>`).join('');$('go').onclick=run;$('pa').onclick=paste;$('cp').onclick=()=>navigator.clipboard.writeText(NB).then(()=>$('cp').textContent='✓ Copied',()=>{$('ptext').value=NB;$('pmsg').textContent='Copy the prompt from the box, then clear it.'});show()},
+Plan(){const e=get('exam','');$('m').innerHTML='<h2>5-month plan</h2><label class="dim">Exam date<input type="date" id="ex" value="'+esc(e)+'"></label>'+PLAN.map(p=>`<div class="card"><b>${p[0]}</b><br>${p[1]}</div>`).join('');$('ex').onchange=x=>{put('exam',x.target.value);head()}}};
+function head(){const e=get('exam','');const n=Math.round((new Date(e)-new Date(today()))/864e5);$('count').textContent=e&&n>=0?n+' days to your Staff College exam':'Set your exam date on the Plan tab'}
+function go(v){$('nav').innerHTML=Object.keys(V).map(k=>`<button class="${k==v?'on':''}" data-v="${k}">${k}</button>`).join('');V[v]();scrollTo(0,0)}
+document.addEventListener('click',e=>{const a=s=>e.target.closest(`[data-${s}]`);let x;
+if(x=a('v'))go(x.dataset.v);
+else if(x=a('t')){$('out').innerHTML=`<h2>${x.dataset.t}</h2>`+list(d=>d[0]==x.dataset.t);$('out').scrollIntoView({behavior:'smooth'})}
+else if(x=a('add')){const h=get('habits',HAB),s=D[x.dataset.add][1];if(!h.includes(s))put('habits',[...h,s]);x.textContent='✓ Added'}
+else if(x=a('del')){const h=get('habits',HAB);h.splice(x.dataset.del,1);put('habits',h);V['My Day']()}
+else if(x=a('src')){put('extra',get('extra',[]).filter(y=>y[8]!==x.dataset.src));addExtra();V.Add()}
+else if(x=a('rm')){const r=get('cards',[]);r.splice(x.dataset.rm,1);put('cards',r);V.Recall()}});
+document.addEventListener('change',e=>{const i=e.target.dataset.done;if(i===undefined)return;const s=get('habits',HAB)[i];let d=get('done_'+today(),[]).filter(y=>y!==s);if(e.target.checked)d.push(s);put('done_'+today(),d);V['My Day']()});
+addExtra();head();go('Map');
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
