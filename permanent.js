@@ -4,27 +4,22 @@
   let loaded = false;
   const enabled = () => get('disabled_sources', []);
   const originalAdd = V.Add;
+  // One merged list: built-in, then published, then your own. Repeats are skipped.
   function refresh() {
-    addExtra();
     const off = new Set(enabled());
-    const permanentIds = new Set(permanent.map(r => r[8]));
-    const local = get('extra', []);
     D.length = BASE;
-    for (const row of local) {
-      if (permanentIds.has(row[8]) || off.has(row[8])) continue;
-      D.push(row.map((v,i) => i === 0 ? (C[v] ? v : 'General') : esc(v)));
-    }
-    const seen = new Set(D.map(x => x[1]));
-    for (const row of permanent) {
-      if (!Array.isArray(row) || row.length < 9 || off.has(row[8]) || seen.has(row[1])) continue;
-      D.push(row.map((v,i) => i === 0 ? (C[v] ? v : 'General') : esc(v)));
-      seen.add(row[1]);
+    const seen = new Set(D.map(x => unesc(x[1])));
+    for (const row of [...permanent, ...get('extra', [])]) {
+      if (!Array.isArray(row) || row.length < 8 || off.has(row[8]) || seen.has(String(row[1]))) continue;
+      seen.add(String(row[1]));
+      D.push(row.map((v,i) => i === 0 ? (C[v] ? v : 'General') : esc(v ?? '')));
     }
   }
+  addExtra = refresh;
   V.Add = function() {
     refresh();
     originalAdd();
-    const sources = [...new Map(permanent.map(r => [r[8], r[7]])).entries()];
+    const sources = [...new Map(permanent.filter(r => r[8]).map(r => [r[8], r[7]])).entries()];
     const section = document.createElement('section');
     const heading = document.createElement('h2');
     heading.textContent = 'Permanent resources';
@@ -50,7 +45,7 @@
       };
       section.append(label);
     }
-    $('m').prepend(section);
+    $('m').append(section);
   };
   // Rebuild before opening the map or search, including after local imports.
   const oldMap = V.Map, oldSearch = V.Search;

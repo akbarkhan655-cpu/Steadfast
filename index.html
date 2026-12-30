@@ -41,7 +41,7 @@ const D=[
 ['AI','Ask AI to quiz you and critique your explanations','Keeps you doing the thinking','Explain one topic and ask what you missed','Weekly or more','Verify answers against your books','Opinion','Fei-Fei Li episode and '+S]
 ];
 const BASE=D.length;
-const addExtra=()=>{D.length=BASE;D.push(...get('extra',[]).map(x=>x.map((v,i)=>i===0?(C[v]?v:'General'):esc(v))))};
+let addExtra=()=>{D.length=BASE;D.push(...get('extra',[]).map(x=>x.map((v,i)=>i===0?(C[v]?v:'General'):esc(v))))};
 const PROMPT=`Use only this video. List up to 15 practical actions, or for a history, strategy or geography lecture, key exam points. Return a JSON array. Each item has string fields: topic (one of ${Object.keys(C).join(', ')}), action, why, step (small first step), often, caution, evidence (Strong, Early or Opinion), time (timestamp, or empty if unsure), title (video title). Be modest about evidence. Do not invent anything.`;
 async function extract(url,key,model){
 const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{file_data:{file_uri:url}},{text:PROMPT}]}],generationConfig:{responseMimeType:'application/json',mediaResolution:'MEDIA_RESOLUTION_LOW'}})});
@@ -79,6 +79,7 @@ const HAB=['Two phone-free study blocks','Self-test what I read','Current affair
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem('sf_'+k))??d}catch(e){return d}};
 const put=(k,v)=>{try{localStorage.setItem('sf_'+k,JSON.stringify(v))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const unesc=s=>s.replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
 const today=()=>new Date().toLocaleDateString('en-CA');
 const $=id=>document.getElementById(id);
 const card=(d,i)=>`<details class="card" style="--c:${C[d[0]]}"><summary>${d[1]}</summary><p><b>Why:</b> ${d[2]}<br><b>First step:</b> ${d[3]}<br><b>How often:</b> ${d[4]}${d[5]?'<br><b>Caution:</b> '+d[5]:''}</p><span class="tag">Evidence: ${d[6]}</span><div class="dim">${d[7]}</div><button class="btn" data-add="${i}">+ Add to My Day</button></details>`;
@@ -89,7 +90,7 @@ s+='<circle cx="180" cy="190" r="34" fill="#ffd36b" opacity=".18"/><text x="180"
 t.forEach((n,i)=>{const[x,y]=pos[i],c=C[n],r=N>8?28:40;s+=`<g data-t="${n}" role="button"><circle cx="${x}" cy="${y}" r="${r}" fill="${c}" opacity=".12"/><circle cx="${x}" cy="${y}" r="12" fill="${c}" style="filter:drop-shadow(0 0 10px ${c})"/><text x="${x}" y="${y+30}">${n}</text></g>`});return s+'</svg>'}
 const V={
 Map(){$('m').innerHTML=map()+'<p class="dim">Tap a light to see its actions.</p><div id="out"></div>'},
-Search(){$('m').innerHTML='<input id="q" placeholder="Search: sleep, phone, memory…"><div id="out"></div>';$('out').innerHTML=list(()=>1);$('q').oninput=e=>{const q=e.target.value.toLowerCase();$('out').innerHTML=list(d=>d.join(' ').toLowerCase().includes(q))}},
+Search(){$('m').innerHTML='<input id="q" placeholder="Search: sleep, phone, memory…"><div id="out"></div>';$('out').innerHTML=list(()=>1);$('q').oninput=e=>{const q=e.target.value.toLowerCase();$('out').innerHTML=list(d=>unesc(d.join(' ')).toLowerCase().includes(q))}},
 'My Day'(){const h=get('habits',HAB),done=get('done_'+today(),[]);
 $('m').innerHTML=`<h2>Today: ${done.filter(x=>h.includes(x)).length} of ${h.length}</h2>`+h.map((x,i)=>`<div class="card row"><input type="checkbox" data-done="${i}" ${done.includes(x)?'checked':''}><span style="flex:1">${esc(x)}</span><button class="btn" data-del="${i}" aria-label="Remove">✕</button></div>`).join('')+'<input id="nh" placeholder="Add your own step"><button class="btn" id="ah">Add</button>';
 $('ah').onclick=()=>{const v=$('nh').value.trim();if(v&&!h.includes(v)){put('habits',[...h,v]);V['My Day']()}}},
@@ -104,35 +105,14 @@ function go(v){$('nav').innerHTML=Object.keys(V).map(k=>`<button class="${k==v?'
 document.addEventListener('click',e=>{const a=s=>e.target.closest(`[data-${s}]`);let x;
 if(x=a('v'))go(x.dataset.v);
 else if(x=a('t')){$('out').innerHTML=`<h2>${x.dataset.t}</h2>`+list(d=>d[0]==x.dataset.t);$('out').scrollIntoView({behavior:'smooth'})}
-else if(x=a('add')){const h=get('habits',HAB),s=D[x.dataset.add][1];if(!h.includes(s))put('habits',[...h,s]);x.textContent='✓ Added'}
+else if(x=a('add')){const h=get('habits',HAB),s=unesc(D[x.dataset.add][1]);if(!h.includes(s))put('habits',[...h,s]);x.textContent='✓ Added'}
 else if(x=a('del')){const h=get('habits',HAB);h.splice(x.dataset.del,1);put('habits',h);V['My Day']()}
 else if(x=a('src')){put('extra',get('extra',[]).filter(y=>y[8]!==x.dataset.src));addExtra();V.Add()}
 else if(x=a('rm')){const r=get('cards',[]);r.splice(x.dataset.rm,1);put('cards',r);V.Recall()}});
 document.addEventListener('change',e=>{const i=e.target.dataset.done;if(i===undefined)return;const s=get('habits',HAB)[i];let d=get('done_'+today(),[]).filter(y=>y!==s);if(e.target.checked)d.push(s);put('done_'+today(),d);V['My Day']()});
 addExtra();head();go('Map');
-fetch('resources.json', {cache:'no-store'})
-.then(r => {
-  if (!r.ok) throw Error('Could not load resources.json');
-  return r.json();
-})
-.then(rows => {
-  if (!Array.isArray(rows)) throw Error('Invalid resources file');
-  const seen = new Set(D.map(x => JSON.stringify(x.slice(0,8))));
-  for (const row of rows) {
-    if (!Array.isArray(row) || row.length < 8) continue;
-    const key = JSON.stringify(row.slice(0,8));
-    if (seen.has(key)) continue;
-    D.push(row.map((v,i) =>
-      i === 0 ? (C[v] ? v : 'General') : String(v ?? '')
-    ));
-    seen.add(key);
-  }
-  const active = $('nav').querySelector('button.on')?.dataset.v;
-  if (active === 'Map') V.Map();
-  else if (active === 'Search') V.Search();
-})
-.catch(err => console.error('Resource loading failed:', err));
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
+<script src="permanent.js"></script>
 <script src="export-resources.js"></script>
 </body></html>
